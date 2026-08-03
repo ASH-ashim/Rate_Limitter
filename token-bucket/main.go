@@ -33,7 +33,7 @@ func main() {
 
 	log.Println("Server is running on :8080")
 
-	err := http.ListenAndServe(":8080", nil)
+	err := http.ListenAndServe(":8000", nil)
 	if err != nil {
 		log.Fatal(err)
 	}
