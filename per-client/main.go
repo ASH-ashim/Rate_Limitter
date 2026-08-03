@@ -58,7 +58,7 @@ func perClientRateLimiter(next func(w http.ResponseWriter, r *http.Request)) htt
 			mu.Unlock()
 			message := Message{
 				Status: "Request Failed",
-				Body:   "You trying to hack my system!, Not in your lifetime. 😎😎",
+				Body:   "You trying to break into ,y system??, Not in your lifetime.😒🥱💀 ",
 			}
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusTooManyRequests)
