@@ -16,9 +16,9 @@ type Message struct {
 	Body   string `json:"body"`
 }
 
-func perClientrateLimitter(next func(writer http.ResponseWriter, request *http.Request)) http.Handler {
+func perClientRateLimiter(next func(w http.ResponseWriter, r *http.Request)) http.Handler {
 
-	type Client struct {
+	type client struct {
 		limiter  *rate.Limiter
 		lastseen time.Time
 	}
@@ -27,40 +27,66 @@ func perClientrateLimitter(next func(writer http.ResponseWriter, request *http.R
 		mu      sync.Mutex
 		clients = make(map[string]*client)
 	)
+
+	go func() {
+		for {
+			time.Sleep(time.Minute)
+			mu.Lock()
+			for ip, c := range clients {
+				if time.Since(c.lastseen) > 3*time.Minute {
+					delete(clients, ip)
+				}
+			}
+			mu.Unlock()
+		}
+	}()
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip, _, err := net.SplitHostPort(r.RemoteAddr)
-
 		if err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
 
+		mu.Lock()
 		if _, found := clients[ip]; !found {
 			clients[ip] = &client{limiter: rate.NewLimiter(2, 8)}
 		}
+		clients[ip].lastseen = time.Now()
+
+		if !clients[ip].limiter.Allow() {
+			mu.Unlock()
+			message := Message{
+				Status: "Request Failed",
+				Body:   "You trying to hack my system!, Not in your lifetime. 😎😎",
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusTooManyRequests)
+			json.NewEncoder(w).Encode(&message)
+			return
+		}
+		mu.Unlock()
+		next(w, r)
 	})
-	next(w, r)
 }
 
-func endPointHandler(writer http.ResponseWriter, request *http.Request) {
-	writer.Header().Set("content-type", "application/json")
-	writer.WriteHeader(http.StatusOK)
+func endPointHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
 
 	message := Message{
 		Status: "Successful",
 		Body:   "Api is created. You are a legitimate User",
 	}
 
-	err := json.NewEncoder(writer).Encode(&message)
-
-	if err != nil {
+	if err := json.NewEncoder(w).Encode(&message); err != nil {
 		return
 	}
 }
+
 func main() {
-	http.Handle("/ping", perClientrateLimitter(endPointHandler))
-	err := http.ListenAndServe(":8080", nil)
-	if err != nil {
-		log.Println("Error listening on the port: 8080")
+	http.Handle("/ping", perClientRateLimiter(endPointHandler))
+	if err := http.ListenAndServe(":8080", nil); err != nil {
+		log.Printf("error starting server: %v", err)
 	}
 }
