@@ -31,7 +31,7 @@ func endPointHandler(w http.ResponseWriter, r *http.Request) {
 func main() {
 	http.HandleFunc("/ping", rateLimiter(endPointHandler))
 
-	log.Println("Server is running on :8080")
+	log.Println("Server is running on :8000")
 
 	err := http.ListenAndServe(":8000", nil)
 	if err != nil {
